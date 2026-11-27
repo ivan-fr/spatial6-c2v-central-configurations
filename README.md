@@ -1,5 +1,11 @@
 # Beyond Dziobek: Spatial 6-Body $C_{2v}$ Central Configurations
 
+[![CI](https://github.com/ivan-fr/spatial6-c2v-central-configurations/actions/workflows/ci.yml/badge.svg)](https://github.com/ivan-fr/spatial6-c2v-central-configurations/actions/workflows/ci.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24608542.svg)](https://doi.org/10.5281/zenodo.24608542)
+
+- **Zenodo Preprint (v1):** https://zenodo.org/records/24608542 (DOI: `10.5281/zenodo.24608542` · Concept DOI: `10.5281/zenodo.24608541`)
+- **HexagonMath Preprint:** `hexagon:2611.01242` (submitted on https://hexagonmath.org)
+
 **Thirty-one machine-certified strictly 3D $C_{2v}$ 6-body central configurations, 31 machine-certified pairwise non-similar asymmetric 3D polyhedra ($\mathbb{R}_{>0} \times O(3) \times S_6$), an observed seven-regime bifurcation cascade ($1 \to 5 \to 13 \to 15 \to 23 \to 27 \to 31$) with all six thresholds refined to 250 digits, and the exact $D_{4h} \to D_{2d}$ octahedral pitchfork bifurcation ($m_{\mathrm{oct}}^* = 0.4700258266756617\dots$)** — machine-verified in **Lean 4.36.0**, certified without homotopy by **`pandsysroots v0.34.0`**, and independently validated to **250 digits** against all 18 Cartesian Newtonian equations.
 
 ---
