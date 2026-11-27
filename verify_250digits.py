@@ -5,13 +5,17 @@ Independent 250-digit arbitrary-precision verification for:
 
 Verifies:
   1. Exact D_{4h} -> D_{2d} pitchfork threshold m_oct* = 0.4700258266756617...
-  2. Exact D_{2d} saddle-node threshold m_{D2d}* ~ 0.0365... (3 -> 7 D_{2d} roots)
-  3. Exact C_{4v} saddle-node threshold m_{C4v}* ~ 1.112... (1 -> 5 C_{4v} roots)
-  4. All 11 geometric classes (31 labeled strictly 3D C_{2v} central configurations)
+  2. Exact C_{4v} saddle-node threshold m_{C4v}* = 1.1126070124478701... (1 <-> 5)
+  3. Exact D_{2d} saddle-node threshold m_{D2d}* = 0.0377350461082940... (23 <-> 27)
+  4. Exact pure-C_{2v} thresholds:
+       - upper C_{2v} saddle-node m_{sn,1}* = 1.0905384057693009... (5 <-> 13)
+       - lower C_{2v} saddle-node m_{sn,2}* = 0.0671290059418292... (15 <-> 23)
+       - inner D_{2d} -> C_{2v} pitchfork m_{pf,2}* = 0.0222991770605603... (27 <-> 31)
+  5. All 11 geometric classes (31 labeled strictly 3D C_{2v} central configurations)
      at rational masses (1, 1, 1, 1, 1/50, 1/50), checking ALL 18 Cartesian
      Newtonian force-balance equations to < 10^-240!
-  5. Persistence of all 31 roots as 31 pairwise non-congruent 3D polyhedra at
-     asymmetric masses (1, 1, 999/1000, 999/1000, 15/1000, 149/10000).
+  6. Persistence of all 31 roots as 31 pairwise non-congruent 3D polyhedra at
+     asymmetric masses (1, 1, 9999/10000, 9999/10000, 1999/100000, 1998/100000).
 """
 
 import mpmath as mp
@@ -99,6 +103,133 @@ def refine_c2v(v0, m1, m2, m5, m6, tol=mp.mpf("1e-245")):
     return v
 
 
+def c2v_sym_f_and_jac(v, m):
+    """Exact 4D residual and exact 4x4 analytical Jacobian on (1, 1, 1, 1, m, m)."""
+    y, z1, z2, z5 = v
+    c = mp.mpf(2) / m
+    z6 = -c * z1 - c * z2 - z5
+    r13 = 1 + y * y + (z1 - z2) ** 2
+    r15 = 1 + (z1 - z5) ** 2
+    r16 = 1 + (z1 - z6) ** 2
+    r35 = y * y + (z2 - z5) ** 2
+    r36 = y * y + (z2 - z6) ** 2
+    r56 = (z5 - z6) ** 2
+
+    def ic(r):
+        return mp.power(r, mp.mpf("-1.5"))
+
+    def dic(r, iv):
+        return mp.mpf("-1.5") * iv / r
+
+    i13, i15, i16 = ic(r13), ic(r15), ic(r16)
+    i35, i36, i56 = ic(r35), ic(r36), ic(r56)
+    d13, d15, d16 = dic(r13, i13), dic(r15, i15), dic(r16, i16)
+    d35, d36, d56 = dic(r35, i35), dic(r36, i36), dic(r56, i56)
+    lam = mp.mpf("0.25") + 2 * i13 + m * i15 + m * i16
+
+    f0 = mp.mpf("0.25") / (y * y) + 2 * y * i13 + m * y * i35 + m * y * i36 - lam * y
+    f1 = 2 * (z1 - z2) * i13 + m * (z1 - z5) * i15 + m * (z1 - z6) * i16 - lam * z1
+    f2 = 2 * (z2 - z1) * i13 + m * (z2 - z5) * i35 + m * (z2 - z6) * i36 - lam * z2
+    f3 = 2 * (z5 - z1) * i15 + 2 * (z5 - z2) * i35 + m * (z5 - z6) * i56 - lam * z5
+
+    J = mp.matrix(4, 4)
+    dz16_v = [mp.mpf(0), 1 + c, c, mp.mpf(1)]
+    dz26_v = [mp.mpf(0), c, 1 + c, mp.mpf(1)]
+    dz56_v = [mp.mpf(0), c, c, mp.mpf(2)]
+    dr13_v = [2 * y, 2 * (z1 - z2), -2 * (z1 - z2), mp.mpf(0)]
+    dr15_v = [mp.mpf(0), 2 * (z1 - z5), mp.mpf(0), -2 * (z1 - z5)]
+    dr35_v = [2 * y, mp.mpf(0), 2 * (z2 - z5), -2 * (z2 - z5)]
+    dz12_v = [mp.mpf(0), mp.mpf(1), mp.mpf(-1), mp.mpf(0)]
+    dz15_v = [mp.mpf(0), mp.mpf(1), mp.mpf(0), mp.mpf(-1)]
+    dz25_v = [mp.mpf(0), mp.mpf(0), mp.mpf(1), mp.mpf(-1)]
+    for j in range(4):
+        dr13 = dr13_v[j]
+        dr15 = dr15_v[j]
+        dr16 = 2 * (z1 - z6) * dz16_v[j]
+        dr35 = dr35_v[j]
+        dr36 = (2 * y if j == 0 else mp.mpf(0)) + 2 * (z2 - z6) * dz26_v[j]
+        dr56 = 2 * (z5 - z6) * dz56_v[j]
+        dlam = 2 * d13 * dr13 + m * d15 * dr15 + m * d16 * dr16
+        J[0, j] = (
+            (-mp.mpf("0.5") / (y ** 3) + 2 * i13 + m * i35 + m * i36 - lam if j == 0 else mp.mpf(0))
+            + y * (2 * d13 * dr13 + m * d35 * dr35 + m * d36 * dr36 - dlam)
+        )
+        J[1, j] = (
+            2 * dz12_v[j] * i13 + 2 * (z1 - z2) * d13 * dr13
+            + m * dz15_v[j] * i15 + m * (z1 - z5) * d15 * dr15
+            + m * dz16_v[j] * i16 + m * (z1 - z6) * d16 * dr16
+            - dlam * z1 - (lam if j == 1 else mp.mpf(0))
+        )
+        J[2, j] = (
+            -2 * dz12_v[j] * i13 + 2 * (z2 - z1) * d13 * dr13
+            + m * dz25_v[j] * i35 + m * (z2 - z5) * d35 * dr35
+            + m * dz26_v[j] * i36 + m * (z2 - z6) * d36 * dr36
+            - dlam * z2 - (lam if j == 2 else mp.mpf(0))
+        )
+        J[3, j] = (
+            -2 * dz15_v[j] * i15 + 2 * (z5 - z1) * d15 * dr15
+            - 2 * dz25_v[j] * i35 + 2 * (z5 - z2) * d35 * dr35
+            + m * dz56_v[j] * i56 + m * (z5 - z6) * d56 * dr56
+            - dlam * z5 - (lam if j == 3 else mp.mpf(0))
+        )
+    return [f0, f1, f2, f3], J
+
+
+def refine_fold_4d(v_init, m_init, tol=mp.mpf("1e-235")):
+    """Refine 4D pure-C_{2v} saddle-node (F(x,m)=0, det(J_F(x,m))=0) to 250 digits."""
+    def G(vec):
+        f, J = c2v_sym_f_and_jac(vec[:4], vec[4])
+        return f + [mp.det(J)]
+
+    vec = [mp.mpf(x) for x in v_init] + [mp.mpf(m_init)]
+    h = mp.mpf("1e-80")
+    for _ in range(30):
+        g = G(vec)
+        if max(abs(t) for t in g) < tol:
+            break
+        JG = mp.matrix(5, 5)
+        for j in range(5):
+            vp = list(vec)
+            vm = list(vec)
+            vp[j] += h
+            vm[j] -= h
+            gp = G(vp)
+            gm = G(vm)
+            for i in range(5):
+                JG[i, j] = (gp[i] - gm[i]) / (2 * h)
+        dv = mp.lu_solve(JG, mp.matrix([-t for t in g]))
+        vec = [vec[i] + dv[i] for i in range(5)]
+    return vec, max(abs(t) for t in G(vec))
+
+
+def refine_d2d_to_c2v_pitchfork(zeta_init, z_init, m_init, tol=mp.mpf("1e-235")):
+    """Refine D_{2d} -> C_{2v} pitchfork (G1=0, G2=0, det(J_4D)=0) to 250 digits."""
+    def G(vec):
+        zeta, z, m = vec
+        f, J = c2v_sym_f_and_jac([mp.mpf(1), zeta, -zeta, z], m)
+        return [f[1], f[3], mp.det(J)]
+
+    vec = [mp.mpf(zeta_init), mp.mpf(z_init), mp.mpf(m_init)]
+    h = mp.mpf("1e-80")
+    for _ in range(30):
+        g = G(vec)
+        if max(abs(t) for t in g) < tol:
+            break
+        JG = mp.matrix(3, 3)
+        for j in range(3):
+            vp = list(vec)
+            vm = list(vec)
+            vp[j] += h
+            vm[j] -= h
+            gp = G(vp)
+            gm = G(vm)
+            for i in range(3):
+                JG[i, j] = (gp[i] - gm[i]) / (2 * h)
+        dv = mp.lu_solve(JG, mp.matrix([-t for t in g]))
+        vec = [vec[i] + dv[i] for i in range(3)]
+    return vec, max(abs(t) for t in G(vec))
+
+
 def main():
     print("=" * 78)
     print("250-DIGIT ARBITRARY-PRECISION VERIFICATION: SPATIAL 6-BODY C_{2v}")
@@ -176,12 +307,43 @@ def main():
 
     zeta_sn, z_sn, m_d2d = mp.findroot(d2d_sn_sys, (mp.mpf("0.698"), mp.mpf("0.34"), mp.mpf("0.0365")))
     res_d2d = max(abs(t) for t in d2d_sn_sys(zeta_sn, z_sn, m_d2d))
-    print("\n[3] EXACT D_{2d} SADDLE-NODE THRESHOLD (3 <-> 7 inner D_{2d} birth, m_{D2d}*):")
+    print("\n[3] EXACT D_{2d} SADDLE-NODE THRESHOLD (23 <-> 27 inner D_{2d} birth, m_{D2d}*):")
     print("    m_{D2d}* =", mp.nstr(m_d2d, 50))
     print("    zeta*    =", mp.nstr(zeta_sn, 40))
     print("    z*       =", mp.nstr(z_sn, 40))
     print("    |res|    =", mp.nstr(res_d2d, 5))
     assert res_d2d < mp.mpf("1e-200")
+
+    # 3b. Three pure-C_{2v} 4D thresholds to 250 digits!
+    sn1_vec, sn1_res = refine_fold_4d(
+        ["0.83588718795764195703", "0.081067302567288387945", "0.52123314540432248763", "-0.079580761536672749525"],
+        "1.0905384057693009669413027772692631",
+    )
+    print("\n[3a] EXACT UPPER PURE-C_{2v} SADDLE-NODE (5 <-> 13, m_{sn,1}*):")
+    print("    m_{sn,1}* =", mp.nstr(sn1_vec[4], 50))
+    print("    |res|     =", mp.nstr(sn1_res, 5))
+    assert sn1_res < mp.mpf("1e-230")
+
+    sn2_vec, sn2_res = refine_fold_4d(
+        ["0.9563871203623114450444133", "0.6165101050785001765360621", "-0.6770987308841746213999163", "1.649163691609001962252054"],
+        "0.067129005941829290188058607044080201",
+    )
+    print("\n[3b] EXACT LOWER PURE-C_{2v} SADDLE-NODE (15 <-> 23, m_{sn,2}*):")
+    print("    m_{sn,2}* =", mp.nstr(sn2_vec[4], 50))
+    print("    |res|     =", mp.nstr(sn2_res, 5))
+    assert sn2_res < mp.mpf("1e-230")
+
+    pf2_vec, pf2_res = refine_d2d_to_c2v_pitchfork(
+        "0.7016538343585962536267417",
+        "-0.2463131813382828897069833",
+        "0.022299177060560368737006697368962315",
+    )
+    print("\n[3c] EXACT INNER D_{2d} -> C_{2v} PITCHFORK (27 <-> 31, m_{pf,2}*):")
+    print("    m_{pf,2}* =", mp.nstr(pf2_vec[2], 50))
+    print("    zeta*     =", mp.nstr(pf2_vec[0], 40))
+    print("    z*        =", mp.nstr(pf2_vec[1], 40))
+    print("    |res|     =", mp.nstr(pf2_res, 5))
+    assert pf2_res < mp.mpf("1e-230")
 
     # 4. All 11 geometric classes (= 31 labeled strictly 3D C_{2v} configurations!) at (1, 1, 1, 1, 1/50, 1/50)
     m_val = mp.mpf(1) / 50

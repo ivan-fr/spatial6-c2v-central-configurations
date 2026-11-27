@@ -23,3 +23,6 @@ and zero `Lean.trustCompiler`.
 #print axioms Spatial6C2v.certify_c2v50_root
 #print axioms Spatial6C2v.thirty_one_distinct_3D_C2v_6body_central_configurations
 #print axioms Spatial6C2v.thirty_one_newtonian_18eq
+#print axioms Spatial6C2v.certify_c2vAsym_root
+#print axioms Spatial6C2v.not_areSimilar6_of_cut
+#print axioms Spatial6C2v.thirty_one_asymmetric_non_similar_3D_polyhedra

@@ -3,3 +3,5 @@ import Spatial6C2v.OctahedronPitchfork
 import Spatial6C2v.BanachEngine
 import Spatial6C2v.IntervalCert
 import Spatial6C2v.ThirtyOneRootsCertified
+import Spatial6C2v.AsymmetricCert
+import Spatial6C2v.AsymmetricThirtyOneCertified
