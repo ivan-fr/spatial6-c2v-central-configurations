@@ -1,0 +1,10 @@
+name = "Spatial6C2v"
+version = "0.1.0"
+defaultTargets = ["Spatial6C2v"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+
+[[lean_lib]]
+name = "Spatial6C2v"

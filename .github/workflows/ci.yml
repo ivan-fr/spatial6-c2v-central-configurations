@@ -1,0 +1,85 @@
+name: Verify Spatial 6-Body C2v Central Configurations
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lean4-verify:
+    name: Lean 4.36.0 Formal Proofs & Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4.36.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Fetch Mathlib cache & build Spatial6C2v
+        working-directory: lean
+        run: |
+          lake exe cache get
+          lake build Spatial6C2v
+      - name: Run axiom audit & forbidden-keyword check
+        working-directory: lean
+        run: |
+          AUDIT_OUT=$(lake env lean Spatial6C2v/Audit.lean)
+          echo "$AUDIT_OUT"
+          if echo "$AUDIT_OUT" | grep -E "sorryAx|ofReduceBool|trustCompiler"; then
+            echo "Forbidden axiom detected!"
+            exit 1
+          fi
+          python3 -c '
+          import pathlib, re, sys
+          bad = []
+          for p in sorted(pathlib.Path(".").glob("Spatial6C2v/**/*.lean")) + [pathlib.Path("Spatial6C2v.lean")]:
+            txt = p.read_text()
+            txt = re.sub(r"/-.*?-/", "", txt, flags=re.S)
+            txt = re.sub(r"--.*", "", txt)
+            for m in re.finditer(r"\b(sorry|admit|native_decide)\b|^\s*axiom\b", txt, flags=re.M):
+              bad.append((str(p), m.group(0)))
+          if bad:
+            print("Forbidden keyword detected in code:", bad)
+            sys.exit(1)
+          print("Zero sorry/admit/native_decide/axiom in Lean code!")
+          '
+
+  rust-pandsysroots:
+    name: Rust pandsysroots v0.34.0 Certification (14 Benchmarks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run 14-benchmark pandsysroots certification
+        run: cargo run --release
+
+  python-250digits:
+    name: Independent 250-Digit mpmath Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install mpmath & verify
+        run: |
+          pip install mpmath
+          python3 verify_250digits.py
+
+  latex-paper:
+    name: Compile AMS LaTeX Preprint (Pure 7-bit ASCII)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check pure 7-bit ASCII
+        run: |
+          python3 -c '
+          data = open("paper/Spatial6_C2v_Central_Configurations.tex", "rb").read()
+          bad = [(i, b) for i, b in enumerate(data) if b >= 128]
+          assert not bad, f"Non-ASCII bytes found: {bad[:10]}"
+          print("Pure 7-bit ASCII verified!")
+          '
+      - name: Install Tectonic & compile PDF
+        uses: wtfjoke/setup-tectonic@v3
+      - run: tectonic paper/Spatial6_C2v_Central_Configurations.tex

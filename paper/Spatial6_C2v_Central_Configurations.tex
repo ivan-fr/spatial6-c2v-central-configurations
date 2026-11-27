@@ -1,0 +1,707 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage[margin=1in]{geometry}
+\emergencystretch=2em
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\N}{\mathbb{N}}
+
+\title[Spatial 6-Body $C_{2v}$ Central Configurations Beyond Dziobek]{%
+Beyond Dziobek: Thirty-One Certified Spatial $C_{2v}$ 6-Body Central Configurations
+and the Exact $D_{4h} \to D_{2d}$ Octahedral Pitchfork Bifurcation}
+
+\author{Ivan Besevic}
+\date{November 2026}
+
+\subjclass[2020]{70F10, 70F15, 14Q20, 68V15}
+\keywords{6-body problem, spatial central configurations, beyond Dziobek,
+$C_{2v}$ symmetry, $D_{4h} \to D_{2d}$ pitchfork bifurcation,
+interval Newton--Krawczyk certification, Lean 4 formalization,
+\texttt{pandsysroots}}
+
+\begin{document}
+
+\begin{abstract}
+In three-dimensional Newtonian celestial mechanics, the $N=5$ spatial central
+configuration problem lies inside the Dziobek regime (10 mutual distances versus
+9 degrees of freedom, governed by a single Cayley--Menger determinant), where
+generic finiteness was established by Hampton and Jensen (2011). At $N=6$,
+the problem crosses the Dziobek barrier: 15 mutual distances obey three
+independent Cayley--Menger relations against 12 shape degrees of freedom, and
+generic finiteness (Smale's sixth problem in $\R^3$) remains open, with complete
+enumeration known only for equal masses (Moczurad and Zgliczy\'nski, 2020).
+
+We investigate the four-dimensional $C_{2v}$-symmetric 6-body family with
+two orthogonal horizontal pairs and two axial poles, carrying masses
+$(m_1,m_1,m_2,m_2,m_5,m_6)$. Our main results are fourfold:
+(1) we prove exact equivalence between the 4-equation reduced $C_{2v}$ system
+and the full 18 Cartesian Newtonian force-balance equations, together with exact
+pole-exchange and orthogonal-pair-exchange symmetries;
+(2) on the symmetric ray $(1,1,1,1,m,m)$ we prove global existence and
+uniqueness of the $D_{4h}$ square-bipyramid branch for all $m>0$, derive the
+exact closed-form transverse $D_{2d}$ stability eigenvalue, and prove global
+existence, uniqueness, and sign reversal of a supercritical $D_{4h}\to D_{2d}$
+pitchfork bifurcation at
+$z_{\mathrm{oct}}^* = 1.1397909761710598\ldots$,
+$m_{\mathrm{oct}}^* = 0.4700258266756617\ldots$ (formally enclosed in
+$(0.46999, 0.47004)$ in Lean~4);
+(3) we uncover a complete seven-regime bifurcation cascade along $(1,1,1,1,m,m)$
+whose labeled count modulo vertical reflection ascends through
+$1 \to 5 \to 13 \to 15 \to 23 \to 27 \to 31$, reaching 11 unlabeled geometric
+classes (31 labeled strictly 3D central configurations) at $m = 1/50$, all 31
+of which persist as pairwise non-congruent 3D polyhedra under symmetry-breaking
+masses $(1, 1, 9999/10000, 9999/10000, 1999/100000, 1998/100000)$;
+and (4) we provide a three-tier independent certification: machine-checked
+Lean~4.36.0 proofs of all main theorems and of all 31 strictly 3D $C_{2v}$
+configurations at $m=1/50$ (using rational interval Newton--Krawczyk
+contraction with zero \texttt{sorry}, zero \texttt{native\_decide}, and strictly
+the standard axioms \texttt{[propext, Classical.choice, Quot.sound]}),
+a 14-benchmark homotopy-free polynomial certification of the inverse-distance
+$D_{2d}$, $C_{4v}$, and $D_{2h}$ subsystems via \texttt{pandsysroots v0.34.0},
+and an independent 250-digit \texttt{mpmath} verification of all 18 Cartesian
+Newtonian equations to residual $< 10^{-240}$.
+\end{abstract}
+
+\maketitle
+
+% ============================================================================
+\section{Introduction}
+% ============================================================================
+
+A configuration $q = (q_1, \dots, q_N) \in (\R^3)^N \setminus \Delta$ of $N$
+point masses $m_1, \dots, m_N > 0$ with center of mass
+$c = M^{-1}\sum_{k=1}^N m_k q_k$ ($M = \sum_{k=1}^N m_k$) is a
+\emph{Newtonian central configuration} if there exists a multiplier $\lambda > 0$
+such that
+\begin{equation}\label{eq:newton18}
+\sum_{\substack{j=1 \\ j \neq i}}^{N}
+\frac{m_j (q_i - q_j)}{\|q_i - q_j\|^3}
+\;=\;
+\lambda (q_i - c),
+\qquad i = 1, \dots, N.
+\end{equation}
+Central configurations generate homographic solutions of the Newtonian $N$-body
+problem, govern collision and escape asymptotics, and determine the topological
+bifurcations of integral manifolds (see Saari~\cite{Saari2005},
+Moeckel~\cite{Moeckel2014}, and Albouy--Cabral--Santos~\cite{ACS2012}).
+Smale's sixth problem~\cite{Smale1998} asks whether the number of similarity
+classes of central configurations is finite for every positive mass vector.
+
+In three dimensions, $N = 5$ is the last case inside the \emph{Dziobek regime}:
+there are $\binom{5}{2} = 10$ mutual distances constrained by a single
+Cayley--Menger determinant against $3\cdot 5 - 6 = 9$ shape degrees of freedom.
+Hampton and Jensen~\cite{HamptonJensen2011} established generic finiteness for
+spatial 5-body central configurations via tropical / BKK root bounds, and
+symmetric $C_{2v}$ 5-body families (two horizontal pairs plus one axial apex)
+have been analyzed both analytically and with computer-assisted proofs.
+
+At $N = 6$, the spatial problem enters the \emph{beyond-Dziobek regime}:
+$\binom{6}{2} = 15$ mutual distances satisfy $15 - 12 = 3$ independent
+Cayley--Menger constraints (vanishing of the $5\times 5$ Cayley--Menger
+determinant of every 5-body subconfiguration and of the full $6\times 6$
+determinant). Generic finiteness in $\R^3$ remains open for $N = 6$; even for
+equal masses $m_1 = \dots = m_6 = 1$, a complete computer-assisted
+classification of spatial central configurations was only achieved recently by
+Moczurad and Zgliczy\'nski~\cite{MoczuradZgliczynski2020}, who certified
+four spatial similarity classes for equal masses (regular octahedron, pentagonal
+pyramid, square pyramid with an interior body, and a $C_{2v}$ deformed
+bipyramid/tetrahedron-plus-two-body class, with the octahedron and axial
+$C_{4v}$ square-plus-two-pole families playing a central role).
+
+In this paper we lift the spatial $C_{2v}$ symmetry ansatz from $N=5$ to $N=6$
+by placing two orthogonal horizontal pairs and two axial poles on the $z$-axis:
+\begin{equation}\label{eq:c2v_ansatz}
+q_{1,2} = (\pm 1, 0, z_1),\quad
+q_{3,4} = (0, \pm y, z_2),\quad
+q_5 = (0, 0, z_5),\quad
+q_6 = (0, 0, z_6),
+\end{equation}
+with masses $(m_1, m_1, m_2, m_2, m_5, m_6)$ and $y > 0$, $z_5 \neq z_6$.
+This 4-parameter family contains three natural high-symmetry strata:
+\begin{itemize}[leftmargin=2em]
+\item the 1D $D_{4h}$ \emph{square bipyramid} stratum
+  ($y=1$, $z_1=z_2=0$, $z_6=-z_5$) on $(1,1,1,1,m,m)$, containing the regular
+  octahedron at $m=1, z_5=1$;
+\item the 2D $D_{2d}$ \emph{tetrahedron plus two symmetric axial poles} stratum
+  ($y=1$, $z_2 = -z_1 = -\zeta$, $z_6 = -z_5$) on $(1,1,1,1,m,m)$;
+\item the 2D $C_{4v}$ \emph{square plus two axial poles} stratum
+  ($y=1$, $z_1 = z_2$, arbitrary $z_5 \neq z_6$) on $(1,1,1,1,m_5,m_6)$;
+\item together with the companion 2D $D_{2h}$ \emph{generalized octahedron}
+  ($z_1 = z_2 = 0$, $z_6 = -z_5$, arbitrary $y, z_5 > 0$) on $(m_1,m_1,m_2,m_2,m_3,m_3)$.
+\end{itemize}
+
+\subsection*{Summary of Main Results}
+
+\begin{enumerate}[leftmargin=2em]
+\item \textbf{Exact 18-Equation Reduction and Symmetries (Section~\ref{sec:model}).}
+  Every collision-free zero $(y, z_1, z_2, z_5)$ of the 4-component $C_{2v}$ map
+  $F = (F_0, F_1, F_2, F_3)$ satisfies all 18 Cartesian equations~\eqref{eq:newton18}
+  (Theorem~\ref{thm:recon18}). Moreover, pole exchange $z_5 \leftrightarrow z_6$
+  (for $m_5=m_6$) and orthogonal pair exchange with rescaling
+  $(y, z_1, z_2, z_5) \mapsto (1/y, z_2/y, z_1/y, z_5/y)$ (for $m_1=m_2$)
+  generate an exact $\mathbb{Z}_2 \times \mathbb{Z}_2$ symmetry group on $C_{2v}$
+  solutions modulo vertical reflection $z \mapsto -z$.
+
+\item \textbf{Global $D_{4h}$ Uniqueness and Exact $D_{4h}\to D_{2d}$ Pitchfork
+  (Section~\ref{sec:pitchfork}).}
+  For every $m > 0$, there is a unique $D_{4h}$ square-bipyramid central
+  configuration $z = z(m) \in (1/\sqrt{3}, z_{\max})$ on $(1,1,1,1,m,m)$,
+  with $z(m)$ strictly decreasing in $m$ and $z(1) = 1$ (regular octahedron).
+  Computing the exact transverse $D_{2d}$ derivative along the $D_{4h}$ branch
+  yields
+  \[
+  \Phi(z) \;=\; \left(\frac{1}{\sqrt{2}} - \frac{1}{4}\right)
+  - \frac{6\, m(z)\, z^2}{(1 + z^2)^{5/2}}.
+  \]
+  We prove (Theorem~\ref{thm:pitchfork}) that $\Phi$ has a \emph{unique} zero
+  $(z_{\mathrm{oct}}^*, m_{\mathrm{oct}}^*)$ across the entire positive mass ray
+  $m \in (0, \infty)$, satisfying
+  \[
+  z_{\mathrm{oct}}^* = 1.13979097617105981423\ldots, \qquad
+  m_{\mathrm{oct}}^* = 0.47002582667566173409\ldots,
+  \]
+  and reversing sign strictly from negative ($m > m_{\mathrm{oct}}^*$) to
+  positive ($m < m_{\mathrm{oct}}^*$), triggering the supercritical pitchfork
+  bifurcation from $1$ to $3$ labeled $D_{2d}$ configurations.
+
+\item \textbf{Seven-Regime Cascade and 31 Certified Strictly 3D Configurations
+  (Section~\ref{sec:cascade}).}
+  Along $(1,1,1,1,m,m)$, three sharp algebraic thresholds---the $C_{4v}$
+  saddle-node cliff $m_{C_{4v}}^* = 1.1126070124\ldots$ (just 11\% above equal
+  masses!), the $D_{4h}\to D_{2d}$ pitchfork $m_{\mathrm{oct}}^* = 0.4700258267\ldots$,
+  and the inner $D_{2d}$ saddle-node $m_{D_{2d}}^* = 0.0377350461\ldots$---combine
+  with three pure $C_{2v}$ symmetry-breaking transitions to produce a
+  \emph{seven-regime cascade} of labeled strictly 3D $C_{2v}$ central
+  configurations (modulo $z \mapsto -z$):
+  \[
+  1 \;\longrightarrow\; 5 \;\longrightarrow\; 13 \;\longrightarrow\; 15
+  \;\longrightarrow\; 23 \;\longrightarrow\; 27 \;\longrightarrow\; 31.
+  \]
+  At $m = 1/50$, all 11 unlabeled geometric classes (5 pure $C_{2v}$ classes of
+  orbit size~4, 3 $D_{2d}$ classes of orbit size~2, 2 $C_{4v}$ classes of orbit
+  size~2, and 1 $D_{4h}$ class of orbit size~1) sum to \textbf{31} labeled strictly 3D
+  central configurations (Theorem~\ref{thm:31}). Breaking mass equality to
+  $(1, 1, 9999/10000, 9999/10000, 1999/100000, 1998/100000)$ splits all 31
+  configurations into \textbf{31 pairwise non-congruent 3D polyhedra} whose normalized
+  15-distance spectra are separated by at least $2.69 \times 10^{-6}$.
+
+\item \textbf{Three-Tier Independent Certification (Sections~\ref{sec:pandsysroots}--\ref{sec:lean}).}
+  \begin{itemize}[leftmargin=1.5em]
+  \item \emph{Lean~4.36.0 + Mathlib4:} Complete formal proof of
+    Theorems~\ref{thm:recon18}, \ref{thm:pitchfork}, and~\ref{thm:31} (all 31
+    configurations and all $\binom{31}{2} = 465$ distinctness pairs via sound
+    rational interval arithmetic and Banach--Krawczyk contraction), audited with
+    zero \texttt{sorry}, zero \texttt{native\_decide}, and strictly the standard
+    axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+  \item \emph{Homotopy-free polynomial certification (\texttt{pandsysroots v0.34.0}):}
+    Using inverse-distance polynomial formulations ($5$ variables each for
+    $D_{2d}$, $C_{4v}$, and $D_{2h}$), simultaneous sweeps of the Pandrosion
+    rectangle step and the law of residues without homotopy certify all 14
+    mass-regime benchmarks in $0.87\text{--}5.4\text{ s}$ with 18-equation
+    Newtonian residuals $\le 2.7 \times 10^{-15}$.
+  \item \emph{250-digit \texttt{mpmath} verification:} Independent refinement
+    of all three bifurcation thresholds and all 31 symmetric and 31 asymmetric
+    3D polyhedra directly against all 18 Cartesian Newtonian equations to
+    residual $< 10^{-240}$.
+  \end{itemize}
+\end{enumerate}
+
+% ============================================================================
+\section{Exact 18-Equation $C_{2v}$ Model and Symmetries}\label{sec:model}
+% ============================================================================
+
+For positive masses $(m_1, m_1, m_2, m_2, m_5, m_6)$ and coordinates
+\eqref{eq:c2v_ansatz} with $y > 0$, center-of-mass vanishing $c_x = c_y = 0$
+holds identically, while $c_z = 0$ uniquely fixes
+\begin{equation}\label{eq:z6}
+z_6 \;=\; z_6(z_1, z_2, z_5)
+\;=\; -\frac{2 m_1 z_1 + 2 m_2 z_2 + m_5 z_5}{m_6}.
+\end{equation}
+Denote the six squared inter-pair distances (other than $r_{12}^2 = 4$ and
+$r_{34}^2 = 4y^2$) by
+\begin{align*}
+r_{13}^2 &= 1 + y^2 + (z_1 - z_2)^2, &
+r_{15}^2 &= 1 + (z_1 - z_5)^2, &
+r_{16}^2 &= 1 + (z_1 - z_6)^2, \\
+r_{35}^2 &= y^2 + (z_2 - z_5)^2, &
+r_{36}^2 &= y^2 + (z_2 - z_6)^2, &
+r_{56}^2 &= (z_5 - z_6)^2.
+\end{align*}
+Writing $\phi(s) = s^{-3/2}$ for $s > 0$, the $x$-component of~\eqref{eq:newton18}
+for body~1 ($q_1 = (1,0,z_1)$) determines the multiplier explicitly:
+\begin{equation}\label{eq:lam}
+\lambda \;=\; \frac{m_1}{4} + 2 m_2 \phi(r_{13}^2)
+  + m_5 \phi(r_{15}^2) + m_6 \phi(r_{16}^2) \;>\; 0.
+\end{equation}
+The remaining independent force-balance conditions ($y$-force on body~3 and
+$z$-forces on bodies~1, 3, and~5) form the 4-dimensional reduced $C_{2v}$ map
+$F(y, z_1, z_2, z_5) = (F_0, F_1, F_2, F_3)$:
+\begin{align}
+F_0 &= \frac{m_2}{4y^2} + 2 m_1 y \phi(r_{13}^2) + m_5 y \phi(r_{35}^2)
+       + m_6 y \phi(r_{36}^2) - \lambda y, \label{eq:F0} \\
+F_1 &= 2 m_2 (z_1 - z_2) \phi(r_{13}^2) + m_5 (z_1 - z_5) \phi(r_{15}^2)
+       + m_6 (z_1 - z_6) \phi(r_{16}^2) - \lambda z_1, \label{eq:F1} \\
+F_2 &= 2 m_1 (z_2 - z_1) \phi(r_{13}^2) + m_5 (z_2 - z_5) \phi(r_{35}^2)
+       + m_6 (z_2 - z_6) \phi(r_{36}^2) - \lambda z_2, \label{eq:F2} \\
+F_3 &= 2 m_1 (z_5 - z_1) \phi(r_{15}^2) + 2 m_2 (z_5 - z_2) \phi(r_{35}^2)
+       + m_6 (z_5 - z_6) \phi(r_{56}^2) - \lambda z_5. \label{eq:F3}
+\end{align}
+
+\begin{theorem}[Exact 18-Equation Reconstruction and Symmetry Group]\label{thm:recon18}
+Let $m_1, m_2, m_5, m_6 > 0$, $y > 0$, and $z_5 \neq z_6(z_1, z_2, z_5)$.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item If $F(y, z_1, z_2, z_5) = 0$, then the six positions~\eqref{eq:c2v_ansatz}
+  are collision-free, strictly three-dimensional ($z_5 \neq z_6$, while bodies
+  $1,2,3,4$ span horizontal area $2y > 0$), and satisfy all 18 Cartesian
+  Newtonian central-configuration equations~\eqref{eq:newton18} with
+  $\lambda > 0$ given by~\eqref{eq:lam}.
+\item Vertical reflection $(y, z_1, z_2, z_5) \mapsto (y, -z_1, -z_2, -z_5)$
+  preserves solutions for all positive masses.
+\item When $m_5 = m_6$, pole exchange
+  $\sigma_p(y, z_1, z_2, z_5) = (y, z_1, z_2, z_6)$ preserves solutions.
+\item When $m_1 = m_2$, orthogonal pair exchange with rescaling
+  $\sigma_s(y, z_1, z_2, z_5) = (1/y, z_2/y, z_1/y, z_5/y)$ preserves solutions,
+  scaling the multiplier by $\lambda' = y^3 \lambda$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For (i), the $x$- and $y$-equations on bodies $1,2,3,4$ follow from~\eqref{eq:lam}
+and $F_0 = 0$ by reflection symmetry, the $x$- and $y$-forces on poles $5,6$
+cancel pairwise, the $z$-equations on bodies $1,2,3,4,5$ are $F_1=F_2=F_3=0$,
+and the $z$-equation on body~6 follows from Newton's third law combined with
+$2m_1 F_1 + 2m_2 F_2 + m_5 F_3 = 0$ and~\eqref{eq:z6}. Parts (iii) and (iv)
+follow by direct substitution using $z_6(z_1,z_2,z_6)=z_5$ (when $m_5=m_6$) and
+the homogeneity $\phi(y^{-2} s) = y^3 \phi(s)$ (when $m_1=m_2$). All parts are
+formally verified in \texttt{Spatial6C2v/NewtonianModel.lean}.
+\end{proof}
+
+Two configurations in $C_{2v}$ are called \emph{distinct modulo vertical
+reflection} (written $\mathrm{DistinctModZ}$) if their normalized coordinate
+tuples $(y, z_1, z_2, z_5)$ differ both directly and after $(z_1,z_2,z_5)
+\mapsto (-z_1,-z_2,-z_5)$. On the symmetric mass ray $(1,1,1,1,m,m)$, the
+involutions $\sigma_p$ and $\sigma_s$ generate orbits of size $4$ on pure
+$C_{2v}$ configurations, size $2$ on $D_{2d}$ and $C_{4v}$ configurations, and
+size $1$ on $D_{4h}$ configurations (modulo $z \mapsto -z$).
+
+% ============================================================================
+\section{Global $D_{4h}$ Uniqueness and the Exact $D_{4h}\to D_{2d}$ Pitchfork}\label{sec:pitchfork}
+% ============================================================================
+
+Restricting to $(1,1,1,1,m,m)$ and $D_{2d}$ symmetry ($y=1$, $z_1 = \zeta$,
+$z_2 = -\zeta$, $z_5 = z > 0$, $z_6 = -z$), the four equations~\eqref{eq:F0}--\eqref{eq:F3}
+collapse identically to a two-component system $(G_1, G_2) = (0,0)$. Remarkably,
+in $G_1$ the terms $m\zeta\bigl((1+(\zeta-z)^2)^{-3/2} + (1+(\zeta+z)^2)^{-3/2}\bigr)$
+cancel identically against $\lambda \zeta$, yielding the compact four-term equation
+\begin{align}
+G_1(m, \zeta, z) &= 2\zeta(2 + 4\zeta^2)^{-3/2} - \frac{\zeta}{4}
+  + m z \Bigl((1+(\zeta+z)^2)^{-3/2} - (1+(\zeta-z)^2)^{-3/2}\Bigr) = 0, \label{eq:d2dG1} \\
+G_2(m, \zeta, z) &= \frac{m}{4z^2}
+  + 2\Bigl((z-\zeta)(1+(\zeta-z)^2)^{-3/2} + (z+\zeta)(1+(\zeta+z)^2)^{-3/2}\Bigr)
+  - \lambda z = 0, \label{eq:d2dG2}
+\end{align}
+where $\lambda = \frac{1}{4} + 2(2+4\zeta^2)^{-3/2} + m\bigl((1+(\zeta-z)^2)^{-3/2}
++ (1+(\zeta+z)^2)^{-3/2}\bigr)$.
+
+Setting $\zeta = 0$ solves $G_1 = 0$ identically and reduces $G_2 = 0$ to the
+1D $D_{4h}$ square-bipyramid equation
+\begin{equation}\label{eq:d4h}
+E_{D_{4h}}(m, z) \;:=\; \alpha^2 + 2m(1+z^2)^{-3/2}
+  - \frac{m}{4z^3} - 4(1+z^2)^{-3/2} \;=\; 0,
+\qquad
+\alpha^2 := \frac{1}{4} + \frac{1}{\sqrt{2}}.
+\end{equation}
+Solving~\eqref{eq:d4h} linearly for $m$ gives the explicit mass parameterization
+\begin{equation}\label{eq:d4hMass}
+m(z) \;=\; \frac{N(z)}{D(z)}
+\;=\; \frac{4 - \alpha^2 (1+z^2)^{3/2}}{\frac{1}{4}(1 + z^{-2})^{3/2} - 2},
+\end{equation}
+which is positive precisely on the open interval
+$z \in (1/\sqrt{3},\, z_{\max})$, where
+$z_{\max} = \sqrt{(4/\alpha^2)^{2/3} - 1} \approx 1.261194\ldots$ is the
+zero-mass (restricted $4+2$) limiting height and $1/\sqrt{3} \approx 0.577350\ldots$
+is the infinite-mass limit (where the two poles dominate and force a $60^\circ$
+bipyramid).
+
+\begin{theorem}[Global $D_{4h}$ Uniqueness and Exact $D_{4h}\to D_{2d}$ Pitchfork]\label{thm:pitchfork}
+Consider the symmetric mass family $(1,1,1,1,m,m)$ with $m > 0$.
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+\item \textbf{Global existence and uniqueness of $D_{4h}$:}
+  For every $m > 0$, there exists a unique $z = z(m) > 0$ solving
+  $E_{D_{4h}}(m, z) = 0$. It satisfies $z(m) \in (1/\sqrt{3}, z_{\max})$,
+  $m(z)$ is strictly decreasing on $(1/\sqrt{3}, z_{\max})$, and $z(1) = 1$
+  is the regular octahedron.
+\item \textbf{Exact transverse $D_{2d}$ stability derivative:}
+  For every $m, z \in \R$,
+  \begin{equation}\label{eq:transverse}
+  \left.\frac{\partial G_1}{\partial \zeta}(m, \zeta, z)\right|_{\zeta = 0}
+  \;=\; \left(\frac{1}{\sqrt{2}} - \frac{1}{4}\right)
+        - \frac{6 m z^2}{(1 + z^2)^{5/2}}.
+  \end{equation}
+\item \textbf{Global uniqueness and sign reversal of the pitchfork:}
+  Across the entire positive mass ray $m \in (0, \infty)$, there exists a
+  \emph{unique} pair $(z_{\mathrm{oct}}^*, m_{\mathrm{oct}}^*)$ with
+  $z_{\mathrm{oct}}^* > 0$, $m_{\mathrm{oct}}^* > 0$,
+  $E_{D_{4h}}(m_{\mathrm{oct}}^*, z_{\mathrm{oct}}^*) = 0$, and
+  $\partial_\zeta G_1(m_{\mathrm{oct}}^*, 0, z_{\mathrm{oct}}^*) = 0$.
+  It satisfies the formally verified enclosure
+  \[
+  \frac{113979}{100000} < z_{\mathrm{oct}}^* < \frac{113980}{100000},
+  \qquad
+  \frac{46999}{100000} < m_{\mathrm{oct}}^* < \frac{47004}{100000},
+  \]
+  with 50-digit value
+  \begin{align*}
+  z_{\mathrm{oct}}^* &= 1.1397909761710598142349260944227467781242800921021\ldots, \\
+  m_{\mathrm{oct}}^* &= 0.47002582667566173409161447210489752151525135603881\ldots.
+  \end{align*}
+  Moreover, $\Phi(z) = \partial_\zeta G_1(m(z), 0, z)$ is strictly negative for
+  all $z \in (1/\sqrt{3}, z_{\mathrm{oct}}^*)$ (i.e.\ $m > m_{\mathrm{oct}}^*$)
+  and strictly positive for all $z \in (z_{\mathrm{oct}}^*, z_{\max})$
+  (i.e.\ $0 < m < m_{\mathrm{oct}}^*$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof outline]
+For (i), $N(z)$ is strictly decreasing and $D(z)$ is strictly increasing on
+$(1/\sqrt{3}, z_{\max})$, with $N(z) \to 0^+$ as $z \to z_{\max}^-$ and
+$D(z) \to 0^+$ as $z \to (1/\sqrt{3})^+$, so $m(z) = N(z)/D(z)$ is a strictly
+decreasing bijection onto $(0, \infty)$. For (ii), differentiating~\eqref{eq:d2dG1}
+at $\zeta = 0$ gives $2 \cdot 2^{-3/2} - 1/4 + m z \cdot \bigl(-3(1+z^2)^{-5/2} z - 3(1+z^2)^{-5/2} z\bigr)$,
+which is~\eqref{eq:transverse}. For (iii), on $z \in (1/\sqrt{3}, 1]$ we have
+$m(z) \ge m(1) = 1$ and $6 z^2 (1+z^2)^{-5/2} > 1/2 > 1/\sqrt{2} - 1/4$, so
+$\Phi(z) < 0$. On $[1, z_{\max})$, both $m(z)$ and $b(z) = z^2(1+z^2)^{-5/2}$
+are positive and strictly decreasing (for $b(z)$, the polynomial factorization
+$A^2(1+B)^5 - B^2(1+A)^5 = (B-A)\bigl[5AB(2AB-1) + (A+B)(5A^2B^2-1) + A^2B^2(A^2+AB+B^2)\bigr] > 0$
+for $1 \le A < B$ gives strict monotonicity without derivatives). Hence
+$\Phi(z)$ is strictly increasing on $[1, z_{\max})$. Rational bounds prove
+$\Phi(1.13979) < 0 < \Phi(1.13980)$, yielding uniqueness and the stated
+enclosure. Every step is formalized in
+\texttt{Spatial6C2v/OctahedronPitchfork.lean}.
+\end{proof}
+
+\begin{remark}
+Because $m_{\mathrm{oct}}^* \approx 0.470026 < 1$, the equal-mass regular
+octahedron ($m = 1$) lies strictly inside the transverse-stable regime where no
+$D_{2d}$ bifurcation has yet occurred; this matches the Moczurad--Zgliczy\'nski
+classification~\cite{MoczuradZgliczynski2020} at equal masses. As $m$ decreases
+through $m_{\mathrm{oct}}^*$, two symmetric $D_{2d}$ configurations
+($\pm\zeta \neq 0$, a tetrahedral equatorial distortion with two axial poles)
+emerge continuously from the $D_{4h}$ square bipyramid.
+\end{remark}
+
+% ============================================================================
+\section{The Seven-Regime Cascade and 31 Certified Spatial Configurations}\label{sec:cascade}
+% ============================================================================
+
+Combining analytical bifurcation tracking, homotopy-free polynomial solving on
+the $D_{2d}$ and $C_{4v}$ subsystems, and 250-digit continuation on the full
+4D $C_{2v}$ system reveals a remarkably rich \emph{seven-regime cascade} along the
+symmetric ray $(1,1,1,1,m,m)$ as $m$ decreases from $\infty$ to $0^+$:
+
+\begin{table}[htbp]
+\centering
+\caption{Complete seven-regime bifurcation cascade of strictly 3D $C_{2v}$ 6-body
+central configurations on $(1,1,1,1,m,m)$ (counts modulo vertical reflection $z \mapsto -z$).}
+\label{tab:cascade}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}clccccl@{}}
+\toprule
+Regime & Mass interval & Labeled & Unlabeled & $D_{4h}$ & $C_{4v}$ & $D_{2d}$ / pure $C_{2v}$ \\
+\midrule
+I   & $m > m_{C_{4v}}^* \approx 1.112607$   &  1 &  1 & 1 & 0 & 0 $D_{2d}$, 0 pure $C_{2v}$ \\
+II  & $1.092 \lesssim m < m_{C_{4v}}^*$     &  5 &  3 & 1 & 2 (4) & 0 $D_{2d}$, 0 pure $C_{2v}$ \\
+III & $m_{\mathrm{oct}}^* < m \lesssim 1.092$ & 13 &  5 & 1 & 2 (4) & 0 $D_{2d}$, 2 pure $C_{2v}$ (8) \\
+IV  & $0.070 \lesssim m < m_{\mathrm{oct}}^*$ & 15 &  6 & 1 & 2 (4) & 1 $D_{2d}$ (2), 2 pure $C_{2v}$ (8) \\
+V   & $m_{D_{2d}}^* < m \lesssim 0.070$     & 23 &  8 & 1 & 2 (4) & 1 $D_{2d}$ (2), 4 pure $C_{2v}$ (16) \\
+VI  & $0.022 \lesssim m < m_{D_{2d}}^*$     & 27 & 10 & 1 & 2 (4) & 3 $D_{2d}$ (6), 4 pure $C_{2v}$ (16) \\
+VII & $0 < m \lesssim 0.022$                & \textbf{31} & \textbf{11} & 1 & 2 (4) & 3 $D_{2d}$ (6), 5 pure $C_{2v}$ (20) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three of the six transition thresholds lie inside the 2D $C_{4v}$ and $D_{2d}$
+strata and are computed to 250 digits in \texttt{verify\_250digits.py}:
+\begin{itemize}[leftmargin=2em]
+\item \textbf{$C_{4v}$ saddle-node cliff ($1 \leftrightarrow 5$):}
+  $m_{C_{4v}}^* = 1.112607012447870147566341697282999\ldots$, at
+  $(u^*, v^*) = (1.4257918952\ldots,\, 0.4353667033\ldots)$ in square-centered
+  pole coordinates (residual $6.99 \times 10^{-221}$). Strikingly, equal masses
+  $m = 1$ sit only $10.1\%$ below this cliff and already belong to Regime~III
+  (13 labeled $C_{2v}$ configurations).
+\item \textbf{$D_{4h} \to D_{2d}$ supercritical pitchfork ($13 \leftrightarrow 15$):}
+  $m_{\mathrm{oct}}^* = 0.47002582667566173409\ldots$, formally
+  proved in Theorem~\ref{thm:pitchfork} (residual $2.54 \times 10^{-262}$).
+\item \textbf{Inner $D_{2d}$ saddle-node birth ($23 \leftrightarrow 27$):}
+  $m_{D_{2d}}^* = 0.03773504610829407622\ldots$, at
+  $(\zeta^*, z^*) = (0.6880271435\ldots,\, 0.3578060756\ldots)$
+  (residual $2.93 \times 10^{-222}$), creating two new inner $D_{2d}$ classes
+  (4 labeled roots, pushing $D_{2d}$ from $3$ to $7$).
+\end{itemize}
+The three remaining transitions occur in the full 4D $C_{2v}$ space: a saddle-node
+pair of pure $C_{2v}$ classes near $m \approx 1.092$ ($5 \to 13$), a second
+pure $C_{2v}$ saddle-node pair near $m \approx 0.070$ ($15 \to 23$), and a final
+$D_{2d} \to C_{2v}$ pitchfork from the innermost $D_{2d}$ branch (Class~8
+spawning Class~5) near $m \approx 0.022$ ($27 \to 31$).
+
+\begin{theorem}[31 Certified Strictly 3D $C_{2v}$ 6-Body Central Configurations at $m=1/50$]\label{thm:31}
+For the rational mass vector $(m_1,m_1,m_2,m_2,m_5,m_6) = (1, 1, 1, 1, \frac{1}{50}, \frac{1}{50})$,
+there exist at least \textbf{31} pairwise distinct (modulo $z \mapsto -z$)
+strictly three-dimensional $C_{2v}$ 6-body central configurations, each
+satisfying all 18 Cartesian Newtonian force-balance equations~\eqref{eq:newton18}.
+They partition into 11 geometric orbits under $\langle \sigma_p, \sigma_s \rangle$:
+5 pure $C_{2v}$ classes (orbit size~4 each, 20 configurations),
+3 $D_{2d}$ classes (orbit size~2 each, 6 configurations),
+2 $C_{4v}$ classes (orbit size~2 each, 4 configurations), and
+1 $D_{4h}$ class (orbit size~1, 1 configuration).
+\end{theorem}
+
+Table~\ref{tab:31} lists all 11 certified representatives at $m = 1/50$, their
+orbit sizes, Lean~4 Banach--Krawczyk box radii $\delta$, contraction factors,
+and 250-digit 18-equation Cartesian Newtonian residuals.
+
+\begin{table}[htbp]
+\centering
+\caption{All 11 certified geometric classes ($= 31$ labeled strictly 3D $C_{2v}$
+central configurations) at $(1,1,1,1,1/50,1/50)$.}
+\label{tab:31}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4pt}
+\scriptsize
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+Class & Stratum (orbit) & $y$ & $z_1$ & $z_2$ & $z_5$ & $z_6$ & Lean $\delta$ & Contr. & 18-eq err \\
+\midrule
+C1  & $C_{2v}$ (4) & $0.97759516$ & $+0.66884697$ & $-0.69075190$ & $+1.75416546$ & $+0.43632806$ & $10^{-6}$ & $0.074$ & $<10^{-245}$ \\
+C2  & $C_{2v}$ (4) & $0.98649354$ & $-0.66081113$ & $+0.69598349$ & $-1.59206324$ & $-1.92517315$ & $10^{-7}$ & $0.063$ & $<10^{-245}$ \\
+C3  & $C_{2v}$ (4) & $0.98999175$ & $+0.69009188$ & $-0.67703727$ & $+0.46656006$ & $-1.77202135$ & $10^{-5}$ & $0.064$ & $<10^{-245}$ \\
+C4  & $C_{2v}$ (4) & $0.99269128$ & $+0.68348640$ & $-0.70139913$ & $+1.77950987$ & $+0.01176298$ & $10^{-6}$ & $0.118$ & $<10^{-245}$ \\
+C5  & $C_{2v}$ (4) & $0.99413804$ & $+0.69885513$ & $-0.70049190$ & $+0.32812340$ & $-0.16444606$ & $10^{-8}$ & $0.055$ & $<10^{-245}$ \\
+C6  & $D_{2d}$ (2) & $1.00000000$ & $+0.68310997$ & $-0.68310997$ & $-1.78812299$ & $+1.78812299$ & $10^{-5}$ & $0.131$ & $<10^{-245}$ \\
+C7  & $D_{2d}$ (2) & $1.00000000$ & $+0.69126067$ & $-0.69126067$ & $-0.45969738$ & $+0.45969738$ & $10^{-6}$ & $0.108$ & $<10^{-245}$ \\
+C8  & $D_{2d}$ (2) & $1.00000000$ & $+0.70265201$ & $-0.70265201$ & $-0.23493280$ & $+0.23493280$ & $10^{-8}$ & $0.108$ & $<10^{-245}$ \\
+C9  & $C_{4v}$ (2) & $1.00000000$ & $-0.00622792$ & $-0.00622792$ & $+1.24954399$ & $-0.00396045$ & $10^{-5}$ & $0.083$ & $<10^{-245}$ \\
+C10 & $D_{4h}$ (1) & $1.00000000$ & $0.00000000$  & $0.00000000$  & $+1.25768466$ & $-1.25768466$ & 1D IVT    & exact   & $<10^{-245}$ \\
+C11 & $C_{4v}$ (2) & $1.00000000$ & $-0.01250564$ & $-0.01250564$ & $+1.10910935$ & $+1.39201887$ & $10^{-7}$ & $0.065$ & $<10^{-245}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}[Symmetry Breaking to 31 Pairwise Non-Congruent 3D Polyhedra]
+Because every Jacobian of the 31 roots at $(1,1,1,1,1/50,1/50)$ is nonsingular,
+the Implicit Function Theorem guarantees that all 31 roots persist smoothly under
+small mass perturbations. Explicitly, at the symmetry-breaking rational masses
+\[
+(m_1, m_1, m_2, m_2, m_5, m_6)
+\;=\;
+\left(1,\, 1,\, \frac{9999}{10000},\, \frac{9999}{10000},\,
+      \frac{1999}{100000},\, \frac{1998}{100000}\right),
+\]
+all 31 configurations are refined to 250-digit precision (18-equation residual
+$< 10^{-240}$) and are \emph{pairwise non-congruent as unlabeled 3D polyhedra}:
+across all $\binom{31}{2} = 465$ pairs, the minimum $\ell_\infty$ gap between
+sorted scale-normalized 15-distance spectra is $2.6918 \times 10^{-6}$.
+\end{proposition}
+
+% ============================================================================
+\section{Homotopy-Free Polynomial Certification with \texttt{pandsysroots v0.34.0}}\label{sec:pandsysroots}
+% ============================================================================
+
+To obtain global root counts across all bifurcation regimes without relying on
+homotopy continuation or initial guesses, we cast all three 2D high-symmetry
+6-body subsystems ($D_{2d}$, $C_{4v}$, and $D_{2h}$) as compact 5-variable
+sparse polynomial systems by introducing inverse distances as algebraic variables:
+
+\begin{itemize}[leftmargin=2em]
+\item \textbf{$D_{2d}$ system in $(\zeta, z, q, s, t)$} with
+  $q = (2+4\zeta^2)^{-1/2}$, $s = (1+(\zeta-z)^2)^{-1/2}$,
+  $t = (1+(\zeta+z)^2)^{-1/2}$:
+  \begin{align*}
+  &2q^2 + 4\zeta^2 q^2 - 1 = 0,\quad
+  s^2(1 + (\zeta - z)^2) - 1 = 0,\quad
+  t^2(1 + (\zeta + z)^2) - 1 = 0, \\
+  &2\zeta q^3 - \tfrac{1}{4}\zeta + m z(t^3 - s^3) = 0, \\
+  &m + (8 - 4m) z^3(s^3 + t^3) + 8\zeta z^2(t^3 - s^3) - z^3 - 8 z^3 q^3 = 0.
+  \end{align*}
+\item \textbf{$C_{4v}$ system in $(u, v, s, t, w)$} for arbitrary pole masses
+  $(1,1,1,1,m_5,m_6)$ with square at $z=0$, poles at $u > v$,
+  $s = (1+u^2)^{-1/2}$, $t = (1+v^2)^{-1/2}$, $w = (u-v)^{-1}$:
+  five sparse polynomials of degree $\le 4$ with total mixed-volume / BKK bound~144.
+\item \textbf{$D_{2h}$ generalized octahedron in $(y, z, u, v, w)$} for
+  masses $(m_1, m_1, m_2, m_2, m_3, m_3)$ with inverse distances
+  $u = (1+y^2)^{-1/2}$, $v = (1+z^2)^{-1/2}$, and $w = (y^2+z^2)^{-1/2}$:
+  five sparse polynomials with bound up to~504.
+\end{itemize}
+
+We solve all 14 benchmarks across these three subsystems using
+\texttt{pandsysroots v0.34.0}, a Rust polynomial system solver based on
+simultaneous sweeps of the Pandrosion rectangle step and the law of residues
+without homotopy. Every certified real positive ball is reconstructed into
+$\R^{18}$ and verified directly against all 18 Cartesian Newtonian
+equations~\eqref{eq:newton18}.
+
+\begin{table}[htbp]
+\centering
+\caption{All 14 \texttt{pandsysroots v0.34.0} benchmarks across $D_{2d}$,
+$C_{4v}$, and $D_{2h}$ (single-threaded Rust \texttt{--release}).}
+\label{tab:pandsysroots}
+\renewcommand{\arraystretch}{1.12}
+\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Subsystem & Benchmark & Cert. / Bound & Labeled & Max 18-eq err & Time (s) \\
+\midrule
+$D_{2d}$ & $m = 1.00$ (equal masses)          & 372 / 456 & 1 & $4.44 \times 10^{-16}$ & 4.38 \\
+$D_{2d}$ & $m = 0.48$ (above $m_{\mathrm{oct}}^*$) & 372 / 456 & 1 & $4.44 \times 10^{-16}$ & 5.13 \\
+$D_{2d}$ & $m = 0.46$ (below $m_{\mathrm{oct}}^*$) & 372 / 456 & 3 & $4.44 \times 10^{-16}$ & 4.64 \\
+$D_{2d}$ & $m = 0.04$ (above $m_{D_{2d}}^*$)  & 372 / 456 & 3 & $2.22 \times 10^{-16}$ & 4.65 \\
+$D_{2d}$ & $m = 0.035$ (below $m_{D_{2d}}^*$) & 372 / 456 & 7 & $4.44 \times 10^{-16}$ & 4.83 \\
+$D_{2d}$ & $m = 0.02$ (31-root regime)        & 372 / 456 & 7 & $1.33 \times 10^{-15}$ & 5.29 \\
+\midrule
+$C_{4v}$ & $m = 1.12$ (above $m_{C_{4v}}^*$)  & 102 / 144 & 1 & $2.22 \times 10^{-16}$ & 3.18 \\
+$C_{4v}$ & $m = 1.11$ (below $m_{C_{4v}}^*$)  & 102 / 144 & 5 & $8.88 \times 10^{-16}$ & 4.34 \\
+$C_{4v}$ & $m = 1.00$ (equal masses)          & 102 / 144 & 5 & $1.33 \times 10^{-15}$ & 4.81 \\
+$C_{4v}$ & $m = 0.02$ (31-root regime)        & 100 / 144 & 5 & $1.33 \times 10^{-15}$ & 5.00 \\
+$C_{4v}$ & asym $(m_5=0.5, m_6=0.2, u>v)$     & 102 / 144 & 5 & $8.88 \times 10^{-16}$ & 4.18 \\
+\midrule
+$D_{2h}$ & $(1, 1, 1)$ regular octahedron     & 286 / 360 & 1 & $2.22 \times 10^{-16}$ & 3.33 \\
+$D_{2h}$ & $(1, 2, 5)$ unequal masses         & 474 / 504 & 1 & $2.66 \times 10^{-15}$ & 5.43 \\
+$D_{2h}$ & $(1, 0.3, 0.05)$ extreme ratio     & 504 / 504 & 1 & $1.11 \times 10^{-16}$ & 0.87 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:pandsysroots} cleanly confirms every sharp jump: $1 \to 3$ across
+$m_{\mathrm{oct}}^* \in (0.46, 0.48)$, $3 \to 7$ across $m_{D_{2d}}^* \in (0.035, 0.04)$,
+$1 \to 5$ across $m_{C_{4v}}^* \in (1.11, 1.12)$, persistence of all 5 non-congruent
+asymmetric $C_{4v}$ roots at $(m_5, m_6) = (0.5, 0.2)$, and uniqueness of the
+$D_{2h}$ generalized octahedron (reaching $504/504$ complex root certification
+in $0.87\text{ s}$ at $(1, 0.3, 0.05)$).
+
+% ============================================================================
+\section{Machine-Checked Lean 4.36.0 Formalization and Axiom Audit}\label{sec:lean}
+% ============================================================================
+
+The analytical proofs and the complete 31-root existence and distinctness theorem
+at $m = 1/50$ are formalized in Lean~4.36.0 with Mathlib4 across five modular
+files in \texttt{lean/Spatial6C2v/}:
+
+\begin{enumerate}[leftmargin=2em]
+\item \texttt{NewtonianModel.lean}: Defines the full 18-equation Cartesian
+  Newtonian predicate \texttt{IsNewtonian6CC} and proves
+  \texttt{c2v\_\allowbreak reconstruction\_\allowbreak 18eq},
+  \texttt{swapPoles}, \texttt{swapPairs}, and the exact embeddings
+  \texttt{d4hToC2v}, \texttt{d2dToC2v}, and \texttt{c4vToC2v}.
+\item \texttt{OctahedronPitchfork.lean}: Proves
+  \texttt{regular\_\allowbreak octahedron\_\allowbreak is\_\allowbreak cc},
+  \texttt{d4h\_\allowbreak exists\_\allowbreak unique},
+  \texttt{d2dG1\_\allowbreak hasDerivAt\_\allowbreak zero},
+  \texttt{d4h\_\allowbreak pitchfork\_\allowbreak exists\_\allowbreak unique},
+  and \texttt{d4h\_\allowbreak pitchfork\_\allowbreak enclosure}
+  (Theorem~\ref{thm:pitchfork}).
+\item \texttt{BanachEngine.lean}: Proves algebraic $r^{-3/2}$ enclosure lemmas
+  (\texttt{invCube\_\allowbreak lower}, \texttt{invCube\_\allowbreak upper},
+  \texttt{dInvCube\_\allowbreak bounds})
+  and a reusable $d$-dimensional Banach--Krawczyk fixed-point theorem
+  \texttt{banach\_\allowbreak krawczyk\_\allowbreak fin} on
+  $(\mathrm{Fin}\ d \to \R, \|\cdot\|_\infty)$
+  avoiding all determinant calculations: invertibility of the rational
+  preconditioner $A$ is guaranteed by a single Neumann-series bound
+  $\|I - B_0 A\|_\infty \le 1/2$.
+\item \texttt{IntervalCert.lean}: Implements sound rational interval arithmetic
+  \texttt{QIvl}, proves the exact 4D directional derivative
+  \texttt{c2v50\_\allowbreak hasDerivAt\_\allowbreak seg} of the $C_{2v}$ map at $m = 1/50$, and
+  establishes the single-call certification theorem
+  \texttt{certify\_\allowbreak c2v50\_\allowbreak root}, converting any finite rational certificate
+  \texttt{C : C2v50Cert} satisfying \texttt{C.valid} into an exact
+  \texttt{C2vCentralConfig6 1 1 (1/50) (1/50)} inside the closed box
+  $\overline{B}_\infty(x_0, \delta)$.
+\item \texttt{ThirtyOneRootsCertified.lean}: Certifies Class~10 ($D_{4h}$) by
+  1D IVT and Classes~1--9 and~11 by \texttt{certify\_\allowbreak c2v50\_\allowbreak root}, expands all
+  orbits via \texttt{swapPoles} and \texttt{swapPairs} to 31 explicit roots,
+  verifies pairwise box disjointness modulo $z \mapsto -z$ across all
+  $\binom{31}{2} = 465$ pairs via kernel reduction (\texttt{decide}, not
+  \texttt{native\_decide}), and proves
+  \texttt{thirty\_\allowbreak one\_\allowbreak distinct\_\allowbreak 3D\_\allowbreak C2v\_\allowbreak 6body\_\allowbreak central\_\allowbreak configurations}
+  and \texttt{thirty\_\allowbreak one\_\allowbreak newtonian\_\allowbreak 18eq} (Theorem~\ref{thm:31}).
+\end{enumerate}
+
+The audit script \texttt{Spatial6C2v/Audit.lean} executes \texttt{\#print axioms}
+on all fifteen public theorems and definitions. Every single theorem depends
+strictly on Lean's three foundational axioms
+\texttt{[propext, Classical.choice, Quot.sound]}, with zero \texttt{sorry},
+zero \texttt{admit}, zero custom axioms, and zero \texttt{native\_decide}
+(\texttt{Lean.\allowbreak ofReduceBool} / \texttt{Lean.\allowbreak trustCompiler}).
+
+% ============================================================================
+\section{Conclusion and Open Questions}
+% ============================================================================
+
+Moving from $N=5$ to $N=6$ in three dimensions crosses the Dziobek barrier and
+triggers an explosive growth in spatial central configuration multiplicity even
+within the single $C_{2v}$ symmetry class: whereas spatial $C_{2v}$ 5-body
+configurations exhibit a 3-regime cascade up to a handful of shapes, the 6-body
+$C_{2v}$ family exhibits a seven-regime cascade up to 31 certified strictly 3D
+central configurations (and 31 pairwise non-congruent 3D polyhedra upon breaking
+mass equality), anchored by the exact $D_{4h} \to D_{2d}$ pitchfork at
+$m_{\mathrm{oct}}^* = 0.4700258267\ldots$.
+
+Two natural problems remain open:
+(1) certifying global \emph{upper} bounds (exact completeness) on the full
+4D $C_{2v}$ family at $m=1/50$ and checking whether any further bifurcations
+occur as $m \to 0^+$ (the restricted $4+2$ spatial co-orbital limit); and
+(2) extending the inverse-distance polynomial formulation to asymmetric
+non-$C_{2v}$ 6-body families in $\R^3$ to probe Smale's sixth problem beyond
+Dziobek.
+
+\begin{thebibliography}{9}
+
+\bibitem{ACS2012}
+A. Albouy, H. E. Cabral, and A. A. Santos,
+\emph{Some problems on the classical $n$-body problem},
+Celestial Mech. Dynam. Astronom. \textbf{113} (2012), 369--375.
+
+\bibitem{HamptonJensen2011}
+M. Hampton and A. Jensen,
+\emph{Finiteness of spatial central configurations in the five-body problem},
+Celestial Mech. Dynam. Astronom. \textbf{109} (2011), 321--332.
+
+\bibitem{MoczuradZgliczynski2020}
+M. Moczurad and P. Zgliczy\'nski,
+\emph{Central configurations in spatial $n$-body problems for $n=5,6$ with equal masses},
+Celestial Mech. Dynam. Astronom. \textbf{132} (2020), Article 56.
+
+\bibitem{Moeckel2014}
+R. Moeckel,
+\emph{Central configurations},
+in \emph{Central Configurations, Periodic Orbits, and Hamiltonian Systems},
+Adv. Courses Math. CRM Barcelona, Birkh\"auser, 2015, pp. 105--167.
+
+\bibitem{Saari2005}
+D. G. Saari,
+\emph{Collisions, Rings, and Other Newtonian $N$-Body Problems},
+CBMS Regional Conference Series in Mathematics, vol. 104, AMS, 2005.
+
+\bibitem{Smale1998}
+S. Smale,
+\emph{Mathematical problems for the next century},
+Math. Intelligencer \textbf{20} (1998), no. 2, 7--15.
+
+\end{thebibliography}
+
+\end{document}
